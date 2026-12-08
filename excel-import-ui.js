@@ -51,7 +51,7 @@ function excelValidate() {
 function excelReadBuffer(buffer) {
   return new Promise((resolve, reject) => {
     try {
-      excelWorker = new Worker('excel-import-worker.js?v=20261208-equal-price');
+      excelWorker = new Worker('excel-import-worker.js?v=20261208-online-status');
       excelTimer = setTimeout(() => { excelWorker?.terminate(); excelWorker = null; reject(new Error('文件解析超时，请拆分文件后重试。')); }, 15000);
       excelWorker.onmessage = event => {
         clearTimeout(excelTimer); excelWorker?.terminate(); excelWorker = null;

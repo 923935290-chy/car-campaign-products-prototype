@@ -90,7 +90,7 @@
       else {
         row.productName = p.name;
         const retained = targetIds.includes(p.id) && retainedIds.includes(p.id);
-        if (!retained && p.publishStatus !== '已发布') row.errors.push('商品尚未发布或已下架');
+        if (!retained && p.onlineStatus !== '在线') row.errors.push('商品已下线，请先上线商品');
         if (!retained && !(p.stock > 0)) row.errors.push('商品暂无可售库存');
         const sku = p.skus.find(s => s.id === row.skuId);
         if (!sku) row.errors.push('SKU不属于该商品，请核对');
@@ -109,7 +109,7 @@
     for (const row of rows) if (!row.errors.length) effective[row.skuId] = row.normalized;
     for (const id of new Set(rows.filter(r => !r.errors.length).map(r => r.productId))) {
       const p = products.get(id);
-      if (p.publishStatus !== '已发布') continue;
+      if (p.onlineStatus !== '在线') continue;
       const missing = p.skus.filter(s => s.saleable && priceError(String(effective[s.id] ?? ''), s));
       if (missing.length) for (const row of rows.filter(r => r.productId === id && !r.errors.length)) row.errors.push('该商品还有' + missing.length + '个可售规格未配好活动价，请补齐后上传');
     }
