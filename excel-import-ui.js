@@ -62,7 +62,7 @@ function excelReadBuffer(buffer) {
         reject(new Error('文件解析失败，请重新选择文件；仍失败时请刷新页面重试。'));
       };
       excelWorker.postMessage({ buffer }, [buffer]);
-    } catch { clearTimeout(excelTimer); reject(new Error('暂时无法解析文件，请刷新页面后重试。')); }
+    } catch { clearTimeout(excelTimer); excelWorker?.terminate(); excelWorker = null; reject(new Error('暂时无法解析文件，请刷新页面后重试。')); }
   });
 }
 async function excelChooseFile(file) {
