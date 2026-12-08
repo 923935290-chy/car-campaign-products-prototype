@@ -69,7 +69,7 @@
     const [whole, fraction = ''] = value.split('.');
     const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
     if (cents <= 0n) return '活动价最低为0.01元';
-    if (cents >= BigInt(sku.cents)) return '活动价需低于该SKU的售卖价';
+    if (cents > BigInt(sku.cents)) return '活动价不能高于该SKU的售卖价';
     return '';
   }
   function normalizePrice(value) {
