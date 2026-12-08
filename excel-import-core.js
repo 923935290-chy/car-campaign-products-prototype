@@ -70,7 +70,7 @@
     const [whole, fraction = ''] = value.split('.');
     return BigInt(whole).toString() + '.' + fraction.padEnd(2, '0');
   }
-  function validateRows(sourceRows, catalog, prices, targetIds) {
+  function validateRows(sourceRows, catalog, prices, targetIds, retainedIds = targetIds) {
     const products = new Map(catalog.map(p => [p.id, p])), occurrences = new Map();
     const rows = sourceRows.map(row => ({ ...row, errors: [...row.errors] }));
     for (const row of rows) {
@@ -83,8 +83,9 @@
       if (!p) row.errors.push('未找到商品，请核对商品ID');
       else {
         row.productName = p.name;
-        if (p.publishStatus !== '已发布') row.errors.push('商品尚未发布或已下架');
-        if (!(p.stock > 0)) row.errors.push('商品暂无可售库存');
+        const retained = targetIds.includes(p.id) && retainedIds.includes(p.id);
+        if (!retained && p.publishStatus !== '已发布') row.errors.push('商品尚未发布或已下架');
+        if (!retained && !(p.stock > 0)) row.errors.push('商品暂无可售库存');
         const sku = p.skus.find(s => s.id === row.skuId);
         if (!sku) row.errors.push('SKU不属于该商品，请核对');
         else {
@@ -101,7 +102,9 @@
     const effective = { ...prices };
     for (const row of rows) if (!row.errors.length) effective[row.skuId] = row.normalized;
     for (const id of new Set(rows.filter(r => !r.errors.length).map(r => r.productId))) {
-      const p = products.get(id), missing = p.skus.filter(s => s.saleable && priceError(String(effective[s.id] ?? ''), s));
+      const p = products.get(id);
+      if (p.publishStatus !== '已发布') continue;
+      const missing = p.skus.filter(s => s.saleable && priceError(String(effective[s.id] ?? ''), s));
       if (missing.length) for (const row of rows.filter(r => r.productId === id && !r.errors.length)) row.errors.push('该商品还有' + missing.length + '个可售规格未配好活动价，请补齐后上传');
     }
     const errorRows = rows.filter(r => r.errors.length).length;

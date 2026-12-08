@@ -44,7 +44,9 @@ function excelRenderResult() {
   excelSetBusy(false);
 }
 function excelValidate() {
-  return CampaignExcel.validateRows(excelRows, catalog, prices[excelContext.activity], draft[excelContext.activity][excelContext.group]);
+  const key = excelContext.activity, ids = draft[key][excelContext.group];
+  const retainedIds = ids.filter(id => saved[key].flat().includes(id) && !pendingAdded[key].has(id));
+  return CampaignExcel.validateRows(excelRows, catalog, prices[key], ids, retainedIds);
 }
 function excelReadBuffer(buffer) {
   return new Promise((resolve, reject) => {
