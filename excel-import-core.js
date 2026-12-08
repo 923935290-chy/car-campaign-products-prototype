@@ -23,13 +23,19 @@
     }
     if (cursor > end) throw new Error('文件已损坏，请重新保存后上传。');
   }
-  function cellValue(cell, kind) {
+  function cellValue(cell, kind, XLSX) {
     if (!cell) return '';
     if (cell.f) throw new Error('请填写文本或数字，不要使用公式');
     if (cell.v === undefined || cell.v === null) return '';
     if (!['s', 'n', 'str'].includes(cell.t)) throw new Error('请填写文本或数字，不要使用公式、日期或布尔值');
-    if (cell.t === 'n' && cell.z && root.XLSX?.SSF.is_date(cell.z)) throw new Error('请勿使用日期格式');
-    if (kind === 'id' && cell.t === 'n' && (!Number.isSafeInteger(cell.v) || String(cell.v).length > 15)) throw new Error('长ID请设为文本后重新填写，避免Excel丢失精度');
+    if (cell.t === 'n' && cell.z && XLSX?.SSF.is_date(cell.z)) throw new Error('请勿使用日期格式');
+    if (kind === 'id' && cell.t === 'n') {
+      if (!Number.isSafeInteger(cell.v) || String(cell.v).length > 15) throw new Error('长ID请设为文本后重新填写，避免Excel丢失精度');
+      let displayed;
+      try { displayed = String(cell.w ?? (cell.z && XLSX?.SSF ? XLSX.SSF.format(cell.z, cell.v) : cell.v)).trim(); }
+      catch { throw new Error('ID的数字格式无法识别，请改为文本并重新填写完整ID'); }
+      if (displayed !== String(cell.v)) throw new Error('ID显示值与实际数值不一致，请改为文本并重新填写完整ID');
+    }
     if (cell.t === 'n' && !Number.isFinite(cell.v)) throw new Error('请填写有效数字');
     return String(cell.v).trim().normalize('NFC');
   }
@@ -41,15 +47,15 @@
     if (sheet['!merges']?.length) throw new Error('请取消合并单元格后上传。');
     const range = XLSX.utils.decode_range(sheet['!fullref'] || sheet['!ref']);
     if (range.e.r > limits.rows || range.e.c > 2 || range.s.r !== 0 || range.s.c !== 0) throw new Error('请保留模板的三列，最多填写1000行数据，不要添加额外行列。');
-    for (let c = 0; c < 3; c++) if (cellValue(sheet[XLSX.utils.encode_cell({ r: 0, c })], 'header') !== headers[c]) throw new Error('表头不匹配，请使用模板中的“商品ID、SKU ID、活动价（元）”。');
+    for (let c = 0; c < 3; c++) if (cellValue(sheet[XLSX.utils.encode_cell({ r: 0, c })], 'header', XLSX) !== headers[c]) throw new Error('表头不匹配，请使用模板中的“商品ID、SKU ID、活动价（元）”。');
     const rows = [];
     for (let r = 1; r <= range.e.r; r++) {
       const row = { row: r + 1, productId: '', skuId: '', price: '', errors: [] };
       const cells = [0, 1, 2].map(c => sheet[XLSX.utils.encode_cell({ r, c })]);
       if (cells.every(cell => !cell?.f && (cell?.v === undefined || cell?.v === null || String(cell.v).trim() === ''))) continue;
       ['productId', 'skuId', 'price'].forEach((key, c) => {
-        try { row[key] = cellValue(cells[c], c < 2 ? 'id' : 'price'); }
-        catch (error) { row.errors.push(headers[c] + '：' + error.message); row[key] = String(cells[c]?.v ?? '').slice(0, 100); }
+        try { row[key] = cellValue(cells[c], c < 2 ? 'id' : 'price', XLSX); }
+        catch (error) { row.errors.push(headers[c] + '：' + error.message); row[key] = String(cells[c]?.w ?? cells[c]?.v ?? '').slice(0, 100); }
         if (row[key].length > 100) { row.errors.push(headers[c] + '内容过长，请核对'); row[key] = row[key].slice(0, 100); }
       });
       rows.push(row);

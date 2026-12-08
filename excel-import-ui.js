@@ -45,13 +45,13 @@ function excelRenderResult() {
 }
 function excelValidate() {
   const key = excelContext.activity, ids = draft[key][excelContext.group];
-  const retainedIds = ids.filter(id => saved[key].flat().includes(id) && !pendingAdded[key].has(id));
+  const retainedIds = ids.filter(id => saved[key].flat().includes(id) && !pendingAdded[key][excelContext.group].has(id));
   return CampaignExcel.validateRows(excelRows, catalog, prices[key], ids, retainedIds);
 }
 function excelReadBuffer(buffer) {
   return new Promise((resolve, reject) => {
     try {
-      excelWorker = new Worker('excel-import-worker.js?v=20261208-availability');
+      excelWorker = new Worker('excel-import-worker.js?v=20261208-review-fixes');
       excelTimer = setTimeout(() => { excelWorker?.terminate(); excelWorker = null; reject(new Error('文件解析超时，请拆分文件后重试。')); }, 15000);
       excelWorker.onmessage = event => {
         clearTimeout(excelTimer); excelWorker?.terminate(); excelWorker = null;
@@ -96,7 +96,7 @@ function excelApply() {
   for (const id of checked.additions) nextItems[target].push(id);
   for (const row of checked.rows) nextPrices[row.skuId] = row.normalized;
   draft[key] = nextItems; prices[key] = nextPrices;
-  for (const id of checked.additions) pendingAdded[key].add(id);
+  for (const id of checked.additions) pendingAdded[key][target].add(id);
   excelClose(true); render(); toast(excelSignature(key) === signature ? '导入完成，价格与当前配置一致。' : '已导入，请点击“保存生效”后更新活动。', 'success');
 }
 $('excelImport').onclick = excelOpen;
