@@ -1,5 +1,5 @@
 'use strict';
-importScripts('vendor/xlsx.full.min.js', 'excel-import-core.js');
+importScripts('vendor/xlsx.full.min.js', 'excel-import-core.js?v=20261208-availability');
 self.onmessage = function (event) {
   try {
     CampaignExcel.checkZip(event.data.buffer);
