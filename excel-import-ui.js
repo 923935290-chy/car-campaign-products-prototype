@@ -15,7 +15,7 @@ function excelOpen() {
 }
 function excelStop() { excelToken++; excelWorker?.terminate(); excelWorker = null; clearTimeout(excelTimer); excelBusy = false; }
 function excelClose(force = false) {
-  if (!force && excelIsDirty() && !confirm('关闭导入窗口？本次文件和校验结果将不保留。')) return;
+  if (!force && excelIsDirty() && !confirm('关闭导入窗口？尚未导入的文件和校验结果将被清除。')) return;
   excelStop(); excelContext = null; excelRows = null; excelResult = null;
   $('excelDialog').classList.add('hidden'); setBackground(false); excelFocus?.focus();
 }
@@ -27,11 +27,11 @@ function excelRenderResult() {
   const result = excelResult;
   $('excelPreview').classList.remove('hidden');
   $('excelSummary').textContent = result.errorRows
-    ? `共 ${result.rows.length} 行，其中 ${result.errorRows} 行有问题。本次尚未导入，请修正后重新上传。`
-    : `校验通过：${result.productIds.length} 个商品、${result.rows.length} 个SKU，将新增 ${result.additions.length} 个商品到当前分类。`;
+    ? `共 ${result.rows.length} 行，${result.errorRows} 行需修改。未导入任何数据，请按下方提示修改文件后重新上传。`
+    : `校验通过：${result.productIds.length} 个商品、${result.rows.length} 个SKU。确认后将向当前分类添加 ${result.additions.length} 个商品，并更新文件中SKU的活动价。`;
   $('excelSummary').className = result.errorRows ? 'excel-summary error' : 'excel-summary';
   $('excelOverwriteArea').classList.toggle('hidden', !result.changes || Boolean(result.errorRows));
-  $('excelOverwriteText').textContent = `将覆盖当前活动 ${result.changes} 个SKU的已有价格，我已核对。`;
+  $('excelOverwriteText').textContent = `确认覆盖本活动 ${result.changes} 个SKU的活动价`;
   const pages = Math.ceil(result.rows.length / 50); excelPage = Math.min(excelPage, pages);
   $('excelRows').innerHTML = result.rows.slice((excelPage - 1) * 50, excelPage * 50).map(row => `<tr>
     <td>${row.row}</td>
@@ -51,7 +51,7 @@ function excelValidate() {
 function excelReadBuffer(buffer) {
   return new Promise((resolve, reject) => {
     try {
-      excelWorker = new Worker('excel-import-worker.js?v=20261208-online-status');
+      excelWorker = new Worker('excel-import-worker.js?v=20261208-copy');
       excelTimer = setTimeout(() => { excelWorker?.terminate(); excelWorker = null; reject(new Error('文件解析超时，请拆分文件后重试。')); }, 15000);
       excelWorker.onmessage = event => {
         clearTimeout(excelTimer); excelWorker?.terminate(); excelWorker = null;
@@ -89,15 +89,15 @@ async function excelChooseFile(file) {
 function excelApply() {
   if (excelBusy || !excelRows || !excelContext || !excelResult || excelResult.errorRows || (excelResult.changes && !$('excelOverwrite').checked)) return;
   const { activity: key, group: target, signature } = excelContext;
-  if (excelSignature(key) !== signature) { $('excelMessage').textContent = '当前活动的草稿已变化，请关闭窗口后重新导入。'; $('excelApply').disabled = true; return; }
+  if (excelSignature(key) !== signature) { $('excelMessage').textContent = '当前活动的配置已修改，请关闭窗口后重新上传文件。'; $('excelApply').disabled = true; return; }
   const checked = excelValidate();
-  if (checked.errorRows) { excelResult = checked; excelRenderResult(); $('excelMessage').textContent = '商品信息有变化，请按校验结果修正后重新上传。'; return; }
+  if (checked.errorRows) { excelResult = checked; excelRenderResult(); $('excelMessage').textContent = '商品信息已更新，请按下方提示修改文件后重新上传。'; return; }
   const nextItems = structuredClone(draft[key]), nextPrices = structuredClone(prices[key]);
   for (const id of checked.additions) nextItems[target].push(id);
   for (const row of checked.rows) nextPrices[row.skuId] = row.normalized;
   draft[key] = nextItems; prices[key] = nextPrices;
   for (const id of checked.additions) pendingAdded[key][target].add(id);
-  excelClose(true); render(); toast(excelSignature(key) === signature ? '导入完成，价格与当前配置一致。' : '已导入，请点击“保存生效”后更新活动。', 'success');
+  excelClose(true); render(); toast(excelSignature(key) === signature ? '文件内容与当前配置一致，无需更新。' : '已导入，尚未生效。请点击页面“保存生效”。', 'success');
 }
 $('excelImport').onclick = excelOpen;
 $('excelCancel').onclick = () => excelClose();

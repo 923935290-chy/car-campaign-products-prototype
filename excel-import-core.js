@@ -12,10 +12,10 @@
     }
     if (end < 0) throw new Error('文件已损坏或格式不受支持，请重新保存为.xlsx文件。');
     const entries = view.getUint16(end + 10, true), offset = view.getUint32(end + 16, true);
-    if (entries > 2000 || entries === 65535 || offset >= end) throw new Error('文件结构过大，请使用模板重新填写。');
+    if (entries > 2000 || entries === 65535 || offset >= end) throw new Error('文件内容过多，请使用模板重新填写后上传。');
     let cursor = offset, expanded = 0;
     for (let i = 0; i < entries; i++) {
-      if (cursor + 46 > end || view.getUint32(cursor, true) !== 0x02014b50) throw new Error('文件结构异常，请重新保存后上传。');
+      if (cursor + 46 > end || view.getUint32(cursor, true) !== 0x02014b50) throw new Error('文件无法读取，请重新保存为.xlsx后上传。');
       if (view.getUint16(cursor + 8, true) & 1) throw new Error('不支持加密文件，请取消密码后上传。');
       expanded += view.getUint32(cursor + 24, true);
       if (expanded > limits.expandedBytes) throw new Error('文件内容过大，请使用模板分批上传。');
@@ -65,11 +65,11 @@
   }
   function priceError(value, sku) {
     if (!value) return '请输入活动价';
-    if (!/^\d+(\.\d{1,2})?$/.test(value)) return '活动价只能填数字，最多两位小数';
+    if (!/^\d+(\.\d{1,2})?$/.test(value)) return '请输入数字金额，最多两位小数';
     const [whole, fraction = ''] = value.split('.');
     const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-    if (cents <= 0n) return '活动价最低为0.01元';
-    if (cents > BigInt(sku.cents)) return '活动价不能高于该SKU的售卖价';
+    if (cents <= 0n) return '最低可填0.01元';
+    if (cents > BigInt(sku.cents)) return '活动价不能高于售卖价';
     return '';
   }
   function normalizePrice(value) {
@@ -91,12 +91,12 @@
         row.productName = p.name;
         const retained = targetIds.includes(p.id) && retainedIds.includes(p.id);
         if (!retained && p.onlineStatus !== '在线') row.errors.push('商品已下线，请先上线商品');
-        if (!retained && !(p.stock > 0)) row.errors.push('商品暂无可售库存');
+        if (!retained && !(p.stock > 0)) row.errors.push('商品暂无可售库存，补充库存后再添加');
         const sku = p.skus.find(s => s.id === row.skuId);
-        if (!sku) row.errors.push('SKU不属于该商品，请核对');
+        if (!sku) row.errors.push('SKU不属于该商品，请核对商品ID和SKU ID');
         else {
           row.skuName = sku.name; row.selling = (sku.cents / 100).toFixed(2);
-          if (!sku.saleable) row.errors.push('该SKU当前不可售');
+          if (!sku.saleable) row.errors.push('该SKU当前不可售，请从文件中移除该行');
           const issue = priceError(row.price, sku); if (issue) row.errors.push(issue);
           else row.normalized = normalizePrice(row.price);
         }

@@ -17,14 +17,14 @@ $('excelExport').onclick = async () => {
   try {
     if (localStorage.getItem('ut-campaign-prototype-v2') !== storageVersion) { toast('配置已在其他页面更新，请刷新后再导出'); return; }
   } catch { toast('无法读取已保存的配置，请刷新后重试'); return; }
-  if (dirty() && !confirm('当前有未保存的修改，导出仅包含最近保存生效的配置。是否继续导出？')) return;
+  if (dirty() && !confirm('当前修改尚未保存，导出不包含这些修改。是否继续导出最近保存生效的配置？')) return;
   exportBusy = true;
   const button = $('excelExport'); button.disabled = true; button.textContent = '正在导出…'; button.setAttribute('aria-busy', 'true');
   let worker, timer;
   try {
     const snapshot = exportSnapshot();
     const buffer = await new Promise((resolve, reject) => {
-      worker = new Worker('excel-export-worker.js?v=20261208-export');
+      worker = new Worker('excel-export-worker.js?v=20261208-copy');
       timer = setTimeout(() => reject(new Error('导出超时，请重试')), 15000);
       worker.onmessage = e => e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.buffer);
       worker.onerror = e => { e.preventDefault(); reject(new Error('导出失败，请刷新后重试')); };

@@ -16,7 +16,7 @@ self.onmessage = function (event) {
           sku?.id || '', sku?.name || '', sku?.code || '', sku ? (sku.cents / 100).toFixed(2) : '', sku ? (prices[sku.id] ?? '') : '', sku?.stock ?? '', exportedAt]);
       });
     }
-    if (details.length > 1048576) throw new Error('数据超过Excel单表上限，请联系管理员导出');
+    if (details.length > 1048576) throw new Error('商品明细超过Excel单表行数上限，请联系管理员导出');
     const book = XLSX.utils.book_new();
     for (const [name, rows] of [['Tab清单', tabs], ['商品SKU明细', details]]) {
       // Text cells are explicit strings: IDs retain leading zeros and text never becomes a formula.
